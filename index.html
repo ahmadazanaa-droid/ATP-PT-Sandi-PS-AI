@@ -400,21 +400,21 @@
           <div class="font-bold text-purple-950">Cara Mendapatkan API Key Gratis (Tanpa Kartu Kredit):</div>
           <ol class="list-decimal list-inside space-y-1 text-[11px] text-slate-700">
             <li>Buka <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[#0088CC] underline font-bold">aistudio.google.com/apikey</a> dan login dengan akun Google.</li>
-            <li>Klik tombol <strong>Create API key</strong> lalu salin kode yang diawali huruf <code class="bg-white px-1 rounded border">AIza...</code>.</li>
-            <li>Tempelkan di kotak di bawah ini. Key hanya tersimpan di browser perangkatmu sendiri (tidak pernah dikirim ke GitHub).</li>
+            <li>Klik tombol <strong>Create API key</strong> lalu salin kode key-nya.</li>
+            <li>Tempelkan di kotak di bawah ini. Key hanya tersimpan di browser perangkatmu sendiri.</li>
           </ol>
         </div>
 
         <div>
           <label class="block font-bold text-slate-800 mb-1">Gemini API Key:</label>
-          <input type="password" id="geminiApiKeyInput" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono focus:border-purple-600 outline-none" placeholder="Tempel API Key AIzaSy... di sini">
+          <input type="password" id="geminiApiKeyInput" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono focus:border-purple-600 outline-none" placeholder="Tempel API Key di sini...">
         </div>
 
         <div>
           <label class="block font-bold text-slate-800 mb-1">Model Gemini Vision:</label>
           <select id="geminiModelSelect" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold bg-white">
-            <option value="gemini-2.5-flash" selected>gemini-2.5-flash (Cepat, Akurat &amp; Kuota Gratis Besar)</option>
-            <option value="gemini-2.0-flash">gemini-2.0-flash (Alternatif Cepat)</option>
+            <option value="gemini-3.8-flash" selected>gemini-3.8-flash (Terbaru, Cepat &amp; Akurat)</option>
+            <option value="gemini-2.5-flash">gemini-2.5-flash (Alternatif Stabil)</option>
           </select>
         </div>
       </div>
@@ -1152,7 +1152,11 @@
     }
 
     function getGeminiModel() {
-      return localStorage.getItem(AI_MODEL_STORAGE) || 'gemini-2.5-flash';
+      const saved = (localStorage.getItem(AI_MODEL_STORAGE) || '').trim();
+      if (!saved || saved === 'gemini-2.0-flash') {
+        return 'gemini-3.8-flash';
+      }
+      return saved;
     }
 
     function updateAiButtonBadge() {
@@ -1192,7 +1196,7 @@
       localStorage.setItem(AI_MODEL_STORAGE, modelVal);
       updateAiButtonBadge();
       closeAiSettingsModal();
-      showToast('✨ Gemini AI berhasil diaktifkan!');
+      showToast(`✨ Gemini AI (${modelVal}) berhasil diaktifkan!`);
     }
 
     function clearAiApiKey() {
@@ -1220,29 +1224,8 @@
       showToast('Proses AI dihentikan.');
     }
 
-    async function callGeminiVisionJson(promptText, imageDataUrls) {
-      const apiKey = getGeminiApiKey();
-      if (!apiKey) {
-        openAiSettingsModal();
-        throw new Error('NO_API_KEY');
-      }
-
-      const model = getGeminiModel();
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-      const parts = [{ text: promptText }];
-      imageDataUrls.forEach(dataUrl => {
-        const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
-        if (match) {
-          parts.push({
-            inlineData: {
-              mimeType: match[1],
-              data: match[2]
-            }
-          });
-        }
-      });
-
+    async function requestGeminiModel(modelName, apiKey, parts) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1264,6 +1247,48 @@
       const result = await response.json();
       const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
       return JSON.parse(rawText);
+    }
+
+    async function callGeminiVisionJson(promptText, imageDataUrls) {
+      const apiKey = getGeminiApiKey();
+      if (!apiKey) {
+        openAiSettingsModal();
+        throw new Error('NO_API_KEY');
+      }
+
+      const parts = [{ text: promptText }];
+      imageDataUrls.forEach(dataUrl => {
+        const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
+        if (match) {
+          parts.push({
+            inlineData: {
+              mimeType: match[1],
+              data: match[2]
+            }
+          });
+        }
+      });
+
+      const primaryModel = getGeminiModel();
+      const fallbackModels = ['gemini-3.8-flash', 'gemini-2.5-flash'].filter(m => m !== primaryModel);
+
+      try {
+        return await requestGeminiModel(primaryModel, apiKey, parts);
+      } catch (primaryErr) {
+        const errMsg = String(primaryErr.message || '');
+        if (errMsg.includes('no longer available') || errMsg.includes('not found') || errMsg.includes('404')) {
+          for (const altModel of fallbackModels) {
+            try {
+              const res = await requestGeminiModel(altModel, apiKey, parts);
+              localStorage.setItem(AI_MODEL_STORAGE, altModel);
+              return res;
+            } catch (_) {
+              // continue to next fallback
+            }
+          }
+        }
+        throw primaryErr;
+      }
     }
 
     // 1. AI Read OTDR Trace Images -> Auto-fill OTDR Table & Cable Distance
@@ -1290,7 +1315,6 @@
       showAiProgress('AI Membaca Trace OTDR...', `Menganalisis ${uploadedItems.length} gambar kurva OTDR...`, 25);
 
       try {
-        // Process in chunks of up to 6 images per API call
         const chunkSize = 6;
         let extractedRecords = [];
         let detectedDistanceKm = null;
@@ -1334,14 +1358,12 @@ Kembalikan HANYA JSON valid dengan struktur:
           }
         }
 
-        // Update Cable Distance if empty and detected by AI
         const distInput = document.getElementById('otdrDistanceKm');
         if (detectedDistanceKm && !distInput.value.trim()) {
           distInput.value = detectedDistanceKm.toFixed(3);
           syncDistanceToOpm();
         }
 
-        // Map extracted OTDR values into OTDR Table rows
         let filledCount = 0;
         extractedRecords.forEach(rec => {
           const coreStr = String(rec.core || '').replace(/^0+/, '') || '1';
@@ -1482,7 +1504,7 @@ Kembalikan HANYA JSON valid:
       }
 
       aiBatchCancelled = false;
-      const batchSize = 8; // 8 photos per request -> 162 photos = ~21 requests (fast & safe for free tier)
+      const batchSize = 8;
       let processedCount = 0;
 
       try {
@@ -1532,7 +1554,6 @@ Kembalikan HANYA JSON valid:
             });
           }
 
-          // Small delay between batches to respect free-tier RPM limits
           if (i + batchSize < uploadedItems.length) {
             await new Promise(r => setTimeout(r, 1200));
           }
