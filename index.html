@@ -37,19 +37,32 @@
       justify-content: space-between;
     }
 
-    /* Editable Inputs Styling */
-    .form-input {
+    /* Editable Inputs & Auto-Wrapping Textareas */
+    .form-input,
+    .auto-wrap-input {
       width: 100%;
       background: transparent;
       border: 1px dashed #cbd5e1;
       border-radius: 3px;
       padding: 2px 5px;
       font-size: 10px;
+      line-height: 1.35;
       color: #0f172a;
       transition: all 0.15s ease;
     }
 
-    .form-input:hover, .form-input:focus {
+    .auto-wrap-input {
+      resize: none;
+      overflow: hidden;
+      display: block;
+      min-height: 21px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: break-word;
+    }
+
+    .form-input:hover, .form-input:focus,
+    .auto-wrap-input:hover, .auto-wrap-input:focus {
       background-color: #f8fafc;
       border-color: #0088cc;
       outline: none;
@@ -64,6 +77,18 @@
       font-weight: 600;
       color: #0f172a;
       cursor: pointer;
+    }
+
+    /* Print Mirror Div for Zero-Truncation Text Wrapping */
+    .print-mirror {
+      display: none;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: break-word;
+      font-size: 10px;
+      line-height: 1.35;
+      padding: 1px 2px;
+      color: #0f172a;
     }
 
     /* Status Badge Cell Styling (Excel-style PASS / FAIL / Empty) */
@@ -158,7 +183,7 @@
       object-fit: contain;
     }
 
-    /* Responsive Photo Card Box (Menjaga rasio Portrait maupun Landscape tanpa terpotong) */
+    /* Responsive Photo Card Box */
     .photo-card-box {
       min-height: 9rem;
     }
@@ -202,6 +227,7 @@
       width: 100%;
       border-collapse: collapse;
       font-size: 10px;
+      table-layout: fixed;
     }
 
     table.atp-table th,
@@ -209,6 +235,8 @@
       border: 1px solid #334155;
       padding: 2.5px 4.5px;
       vertical-align: middle;
+      word-break: break-word;
+      overflow-wrap: break-word;
     }
 
     table.atp-table th {
@@ -223,19 +251,23 @@
     table.info-table {
       width: 100%;
       border-collapse: collapse;
+      table-layout: fixed;
     }
 
     table.info-table td {
       border: 1px solid #475569;
       padding: 3px 5px;
       font-size: 10px;
+      vertical-align: middle;
+      word-break: break-word;
+      overflow-wrap: break-word;
     }
 
     table.info-table td.label-cell {
       background-color: #f1f5f9;
       font-weight: 700;
       color: #1e293b;
-      width: 18%;
+      width: 17%;
     }
 
     /* Section Title Banner */
@@ -270,11 +302,13 @@
       .a4-page {
         width: 100% !important;
         min-height: 279mm !important;
+        height: auto !important;
         margin: 0 !important;
         padding: 0 !important;
         box-shadow: none !important;
         page-break-after: always;
         break-after: page;
+        display: block !important;
       }
 
       .a4-page:last-of-type {
@@ -295,6 +329,15 @@
         -webkit-appearance: none;
       }
 
+      /* Hide raw textarea on print and show auto-wrapped print-mirror div */
+      .auto-wrap-input {
+        display: none !important;
+      }
+
+      .print-mirror {
+        display: block !important;
+      }
+
       .logo-slot {
         padding: 0 !important;
       }
@@ -305,11 +348,15 @@
       }
 
       .photo-card-box.has-image img {
-        max-height: 225px !important;
+        max-height: 220px !important;
       }
 
       .remove-img-btn {
         display: none !important;
+      }
+
+      .page-footer-bar {
+        margin-top: 8px !important;
       }
     }
 
@@ -372,7 +419,7 @@
         <button onclick="exportToExcel()" class="px-3 py-1.5 rounded-md bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-md transition flex items-center gap-1">
           <span>📊</span> Excel (.xlsx)
         </button>
-        <button onclick="window.print()" class="px-3 py-1.5 rounded-md bg-green-600 hover:bg-green-500 text-white text-xs font-bold shadow-md transition flex items-center gap-1">
+        <button onclick="prepareAndPrint()" class="px-3 py-1.5 rounded-md bg-green-600 hover:bg-green-500 text-white text-xs font-bold shadow-md transition flex items-center gap-1">
           <span>🖨️</span> Print / PDF
         </button>
       </div>
@@ -411,10 +458,11 @@
         </div>
 
         <div>
-          <label class="block font-bold text-slate-800 mb-1">Model Gemini Vision:</label>
+          <label class="block font-bold text-slate-800 mb-1">Model Gemini Vision (Otomatis pindah model jika server penuh):</label>
           <select id="geminiModelSelect" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold bg-white">
-            <option value="gemini-3.8-flash" selected>gemini-3.8-flash (Terbaru, Cepat &amp; Akurat)</option>
-            <option value="gemini-2.5-flash">gemini-2.5-flash (Alternatif Stabil)</option>
+            <option value="gemini-3.8-flash" selected>gemini-3.8-flash (Terbaru, Akurat + Auto-Fallback)</option>
+            <option value="gemini-2.5-flash">gemini-2.5-flash (Stabil &amp; Cepat)</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Super Ringan)</option>
           </select>
         </div>
       </div>
@@ -521,8 +569,8 @@
             <div class="text-[8.5px] font-bold text-[#0088CC] tracking-wider uppercase mt-0.5 leading-tight">
               FIBER OPTIC INSTALLATION &amp; COMMISSIONING
             </div>
-            <div class="mt-1 pt-0.5 border-t border-slate-200 text-[8px] text-slate-500 font-semibold">
-              Halaman 1 dari 3
+            <div class="mt-1 pt-0.5 border-t border-slate-200 text-[8px] text-slate-500 font-semibold page-indicator" data-section-page="1">
+              Bagian 1 • Halaman 1 dari 3
             </div>
           </div>
 
@@ -555,27 +603,54 @@
       <div class="mb-2 avoid-break">
         <div class="section-header mb-1">A. INFORMASI PROYEK &amp; VOLUME REALISASI (ABD)</div>
         <table class="info-table mb-1">
+          <colgroup>
+            <col style="width: 17%;">
+            <col style="width: 33%;">
+            <col style="width: 17%;">
+            <col style="width: 33%;">
+          </colgroup>
           <tr>
             <td class="label-cell">Nama Project</td>
-            <td style="width: 32%;"><input type="text" id="projName" class="form-input font-semibold" placeholder="Isi Nama Project..."></td>
+            <td>
+              <textarea id="projName" rows="1" class="auto-wrap-input font-semibold" oninput="autoResizeTextarea(this)" placeholder="Isi Nama Project..."></textarea>
+              <div class="print-mirror font-semibold" data-mirror-for="projName"></div>
+            </td>
             <td class="label-cell">No. PO / WO</td>
-            <td style="width: 32%;"><input type="text" id="poWoNumber" class="form-input font-semibold" placeholder="Isi Nomor PO / WO..."></td>
+            <td>
+              <textarea id="poWoNumber" rows="1" class="auto-wrap-input font-semibold" oninput="autoResizeTextarea(this)" placeholder="Isi Nomor PO / WO..."></textarea>
+              <div class="print-mirror font-semibold" data-mirror-for="poWoNumber"></div>
+            </td>
           </tr>
           <tr>
             <td class="label-cell">Segment / Access</td>
-            <td><input type="text" id="segmentName" class="form-input font-semibold" placeholder="From Site A to Site B..."></td>
+            <td>
+              <textarea id="segmentName" rows="1" class="auto-wrap-input font-semibold" oninput="autoResizeTextarea(this)" placeholder="From Site A to Site B..."></textarea>
+              <div class="print-mirror font-semibold" data-mirror-for="segmentName"></div>
+            </td>
             <td class="label-cell">Area / Lokasi</td>
-            <td><input type="text" id="areaName" class="form-input" placeholder="Kota / Kabupaten / Provinsi..."></td>
+            <td>
+              <textarea id="areaName" rows="1" class="auto-wrap-input" oninput="autoResizeTextarea(this)" placeholder="Kota / Kabupaten / Provinsi..."></textarea>
+              <div class="print-mirror" data-mirror-for="areaName"></div>
+            </td>
           </tr>
           <tr>
             <td class="label-cell">Site ID / Site Name</td>
-            <td><input type="text" id="siteId" class="form-input font-semibold" placeholder="Kode Site &amp; Nama Site..."></td>
+            <td>
+              <textarea id="siteId" rows="1" class="auto-wrap-input font-semibold" oninput="autoResizeTextarea(this)" placeholder="Kode Site &amp; Nama Site..."></textarea>
+              <div class="print-mirror font-semibold" data-mirror-for="siteId"></div>
+            </td>
             <td class="label-cell">Tanggal Pengujian</td>
-            <td><input type="text" id="testDate" class="form-input font-semibold" value="11 Desember 2026"></td>
+            <td>
+              <textarea id="testDate" rows="1" class="auto-wrap-input font-semibold" oninput="autoResizeTextarea(this)">11 Desember 2026</textarea>
+              <div class="print-mirror font-semibold" data-mirror-for="testDate">11 Desember 2026</div>
+            </td>
           </tr>
           <tr>
             <td class="label-cell">Core Assignment</td>
-            <td colspan="3"><input type="text" id="coreAssign" class="form-input font-semibold" placeholder="Contoh: Core 1-2 Active, Core 3-12 Idle"></td>
+            <td colspan="3">
+              <textarea id="coreAssign" rows="1" class="auto-wrap-input font-semibold" oninput="autoResizeTextarea(this)" placeholder="Contoh: Core 1-2 Active, Core 3-12 Idle"></textarea>
+              <div class="print-mirror font-semibold" data-mirror-for="coreAssign"></div>
+            </td>
           </tr>
         </table>
 
@@ -629,14 +704,22 @@
         </div>
 
         <table class="atp-table mb-1" id="otdr-table">
+          <colgroup>
+            <col style="width: 12%;">
+            <col style="width: 22%;">
+            <col style="width: 22%;">
+            <col style="width: 22%;">
+            <col style="width: 18%;">
+            <col class="no-print" style="width: 4%;">
+          </colgroup>
           <thead>
             <tr>
-              <th style="width: 12%;">Core</th>
-              <th style="width: 22%;">OTDR A–B (dB)</th>
-              <th style="width: 22%;">OTDR B–A (dB)</th>
-              <th style="width: 22%;">Average (dB)</th>
-              <th style="width: 18%;">Status</th>
-              <th class="no-print" style="width: 4%;"></th>
+              <th>Core</th>
+              <th>OTDR A–B (dB)</th>
+              <th>OTDR B–A (dB)</th>
+              <th>Average (dB)</th>
+              <th>Status</th>
+              <th class="no-print"></th>
             </tr>
           </thead>
           <tbody id="otdr-tbody">
@@ -682,25 +765,24 @@
         </div>
 
         <table class="atp-table mb-1" id="pending-table">
+          <colgroup>
+            <col style="width: 5%;">
+            <col style="width: 38%;">
+            <col style="width: 37%;">
+            <col style="width: 16%;">
+            <col class="no-print" style="width: 4%;">
+          </colgroup>
           <thead>
             <tr>
-              <th style="width: 5%;">No</th>
-              <th style="width: 38%;">Item Pekerjaan / Lokasi</th>
-              <th style="width: 37%;">Keterangan / Tindak Lanjut</th>
-              <th style="width: 16%;">Target Selesai</th>
-              <th class="no-print" style="width: 4%;"></th>
+              <th>No</th>
+              <th>Item Pekerjaan / Lokasi</th>
+              <th>Keterangan / Tindak Lanjut</th>
+              <th>Target Selesai</th>
+              <th class="no-print"></th>
             </tr>
           </thead>
           <tbody id="pending-tbody">
-            <tr>
-              <td class="text-center font-semibold pending-num">1</td>
-              <td><input type="text" class="form-input" value="NIHIL (Tidak ada pending item di lapangan)"></td>
-              <td><input type="text" class="form-input" value="OK / Sesuai Spesifikasi ABD"></td>
-              <td><input type="text" class="form-input text-center" value="-"></td>
-              <td class="no-print text-center">
-                <button onclick="removePendingRow(this)" class="text-rose-600 hover:text-rose-800 font-bold text-xs" title="Hapus baris">✕</button>
-              </td>
-            </tr>
+            <!-- Populated via JS with auto-wrapping textareas -->
           </tbody>
         </table>
 
@@ -759,9 +841,9 @@
     </div>
 
     <!-- Page 1 Footer -->
-    <div class="pt-1 border-t border-slate-300 flex justify-between text-[8.5px] text-slate-500">
+    <div class="pt-1 border-t border-slate-300 flex justify-between text-[8.5px] text-slate-500 page-footer-bar">
       <span>PT. Sandi Prayitno Sentosa × RAIA GRID — Acceptance Test Report (ATP)</span>
-      <span>Halaman 1 dari 3</span>
+      <span class="page-footer-label" data-section-page="1">Bagian 1 • Halaman 1 dari 3</span>
     </div>
   </div>
 
@@ -799,8 +881,8 @@
             <div class="text-[8.5px] font-bold text-[#0088CC] tracking-wider uppercase mt-0.5 leading-tight">
               FIBER OPTIC INSTALLATION &amp; COMMISSIONING
             </div>
-            <div class="mt-1 pt-0.5 border-t border-slate-200 text-[8px] text-slate-500 font-semibold">
-              Halaman 2 dari 3
+            <div class="mt-1 pt-0.5 border-t border-slate-200 text-[8px] text-slate-500 font-semibold page-indicator" data-section-page="2">
+              Bagian 2 • Halaman 2 dari 3
             </div>
           </div>
 
@@ -863,14 +945,22 @@
         </div>
 
         <table class="atp-table mb-1" id="opm-table">
+          <colgroup>
+            <col style="width: 12%;">
+            <col style="width: 22%;">
+            <col style="width: 22%;">
+            <col style="width: 22%;">
+            <col style="width: 18%;">
+            <col class="no-print" style="width: 4%;">
+          </colgroup>
           <thead>
             <tr>
-              <th style="width: 12%;">Core</th>
-              <th style="width: 22%;">Tx Power (dBm)</th>
-              <th style="width: 22%;">Rx Power (dBm)</th>
-              <th style="width: 22%;">Total Loss (dB)</th>
-              <th style="width: 18%;">Status</th>
-              <th class="no-print" style="width: 4%;"></th>
+              <th>Core</th>
+              <th>Tx Power (dBm)</th>
+              <th>Rx Power (dBm)</th>
+              <th>Total Loss (dB)</th>
+              <th>Status</th>
+              <th class="no-print"></th>
             </tr>
           </thead>
           <tbody id="opm-tbody">
@@ -905,14 +995,22 @@
       <div class="avoid-break">
         <div class="section-header mb-1" style="border-left-color: #0f172a;">F. INSPEKSI VISUAL FISIK (CHECKLIST LAPANGAN)</div>
         <table class="atp-table" id="visual-checklist-table">
+          <colgroup>
+            <col style="width: 5%;">
+            <col style="width: 45%;">
+            <col style="width: 7%;">
+            <col style="width: 7%;">
+            <col style="width: 7%;">
+            <col style="width: 29%;">
+          </colgroup>
           <thead>
             <tr>
-              <th style="width: 5%;">No</th>
-              <th style="width: 45%;">Item Pemeriksaan Visual Fisik</th>
-              <th style="width: 7%;">OK</th>
-              <th style="width: 7%;">NOK</th>
-              <th style="width: 7%;">N/A</th>
-              <th style="width: 29%;">Keterangan / Remarks</th>
+              <th>No</th>
+              <th>Item Pemeriksaan Visual Fisik</th>
+              <th>OK</th>
+              <th>NOK</th>
+              <th>N/A</th>
+              <th>Keterangan / Remarks</th>
             </tr>
           </thead>
           <tbody>
@@ -922,7 +1020,10 @@
               <td class="text-center"><input type="radio" name="vis_1" value="OK" class="w-3.5 h-3.5 accent-[#009944]"></td>
               <td class="text-center"><input type="radio" name="vis_1" value="NOK" class="w-3.5 h-3.5 accent-rose-600"></td>
               <td class="text-center"><input type="radio" name="vis_1" value="N/A" class="w-3.5 h-3.5 accent-slate-600"></td>
-              <td><input type="text" class="form-input" value="Rapi, bending radius aman"></td>
+              <td>
+                <textarea rows="1" class="auto-wrap-input" oninput="autoResizeTextarea(this)">Rapi, bending radius aman</textarea>
+                <div class="print-mirror">Rapi, bending radius aman</div>
+              </td>
             </tr>
             <tr>
               <td class="text-center font-bold">2</td>
@@ -930,7 +1031,10 @@
               <td class="text-center"><input type="radio" name="vis_2" value="OK" class="w-3.5 h-3.5 accent-[#009944]"></td>
               <td class="text-center"><input type="radio" name="vis_2" value="NOK" class="w-3.5 h-3.5 accent-rose-600"></td>
               <td class="text-center"><input type="radio" name="vis_2" value="N/A" class="w-3.5 h-3.5 accent-slate-600"></td>
-              <td><input type="text" class="form-input" value="Label terpasang jelas"></td>
+              <td>
+                <textarea rows="1" class="auto-wrap-input" oninput="autoResizeTextarea(this)">Label terpasang jelas</textarea>
+                <div class="print-mirror">Label terpasang jelas</div>
+              </td>
             </tr>
             <tr>
               <td class="text-center font-bold">3</td>
@@ -938,7 +1042,10 @@
               <td class="text-center"><input type="radio" name="vis_3" value="OK" class="w-3.5 h-3.5 accent-[#009944]"></td>
               <td class="text-center"><input type="radio" name="vis_3" value="NOK" class="w-3.5 h-3.5 accent-rose-600"></td>
               <td class="text-center"><input type="radio" name="vis_3" value="N/A" class="w-3.5 h-3.5 accent-slate-600"></td>
-              <td><input type="text" class="form-input" value="Sesuai standar ketinggian aman"></td>
+              <td>
+                <textarea rows="1" class="auto-wrap-input" oninput="autoResizeTextarea(this)">Sesuai standar ketinggian aman</textarea>
+                <div class="print-mirror">Sesuai standar ketinggian aman</div>
+              </td>
             </tr>
             <tr>
               <td class="text-center font-bold">4</td>
@@ -946,7 +1053,10 @@
               <td class="text-center"><input type="radio" name="vis_4" value="OK" class="w-3.5 h-3.5 accent-[#009944]"></td>
               <td class="text-center"><input type="radio" name="vis_4" value="NOK" class="w-3.5 h-3.5 accent-rose-600"></td>
               <td class="text-center"><input type="radio" name="vis_4" value="N/A" class="w-3.5 h-3.5 accent-slate-600"></td>
-              <td><input type="text" class="form-input" value="Gulungan slack rapi &amp; kencang"></td>
+              <td>
+                <textarea rows="1" class="auto-wrap-input" oninput="autoResizeTextarea(this)">Gulungan slack rapi &amp; kencang</textarea>
+                <div class="print-mirror">Gulungan slack rapi &amp; kencang</div>
+              </td>
             </tr>
             <tr>
               <td class="text-center font-bold">5</td>
@@ -954,7 +1064,10 @@
               <td class="text-center"><input type="radio" name="vis_5" value="OK" class="w-3.5 h-3.5 accent-[#009944]"></td>
               <td class="text-center"><input type="radio" name="vis_5" value="NOK" class="w-3.5 h-3.5 accent-rose-600"></td>
               <td class="text-center"><input type="radio" name="vis_5" value="N/A" class="w-3.5 h-3.5 accent-slate-600"></td>
-              <td><input type="text" class="form-input" value="Tiang tegak, pondasi cor baik"></td>
+              <td>
+                <textarea rows="1" class="auto-wrap-input" oninput="autoResizeTextarea(this)">Tiang tegak, pondasi cor baik</textarea>
+                <div class="print-mirror">Tiang tegak, pondasi cor baik</div>
+              </td>
             </tr>
           </tbody>
         </table>
@@ -962,9 +1075,9 @@
     </div>
 
     <!-- Page 2 Footer -->
-    <div class="pt-1 border-t border-slate-300 flex justify-between text-[8.5px] text-slate-500">
+    <div class="pt-1 border-t border-slate-300 flex justify-between text-[8.5px] text-slate-500 page-footer-bar">
       <span>PT. Sandi Prayitno Sentosa × RAIA GRID — Laporan OPM &amp; Inspeksi Visual Fisik</span>
-      <span>Halaman 2 dari 3</span>
+      <span class="page-footer-label" data-section-page="2">Bagian 2 • Halaman 2 dari 3</span>
     </div>
   </div>
 
@@ -1002,8 +1115,8 @@
             <div class="text-[8.5px] font-bold text-[#0088CC] tracking-wider uppercase mt-0.5 leading-tight">
               FIBER OPTIC INSTALLATION &amp; COMMISSIONING
             </div>
-            <div class="mt-1 pt-0.5 border-t border-slate-200 text-[8px] text-slate-500 font-semibold">
-              Halaman 3 dari 3
+            <div class="mt-1 pt-0.5 border-t border-slate-200 text-[8px] text-slate-500 font-semibold page-indicator" data-section-page="3">
+              Bagian 3 • Halaman 3 dari 3
             </div>
           </div>
 
@@ -1046,9 +1159,12 @@
           </div>
           <input type="file" id="kmz-file-input" accept="image/*" class="hidden" onchange="handleSingleImageUpload(this, 'kmz-upload-box')">
           
-          <div class="mt-1 flex items-center gap-2 text-[10px]">
-            <span class="font-bold text-slate-700 whitespace-nowrap">Koordinat Start/End &amp; Catatan Rute:</span>
-            <input type="text" id="kmzCaption" class="form-input" placeholder="Isi koordinat Site A, Site B, dan total panjang rute aktual sesuai KMZ...">
+          <div class="mt-1 flex items-start gap-2 text-[10px]">
+            <span class="font-bold text-slate-700 whitespace-nowrap pt-0.5">Koordinat Start/End &amp; Catatan Rute:</span>
+            <div class="flex-1 min-w-0">
+              <textarea id="kmzCaption" rows="1" class="auto-wrap-input" oninput="autoResizeTextarea(this)" placeholder="Isi koordinat Site A, Site B, dan total panjang rute aktual sesuai KMZ..."></textarea>
+              <div class="print-mirror" data-mirror-for="kmzCaption"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -1083,9 +1199,9 @@
     </div>
 
     <!-- Page 3 Footer -->
-    <div class="pt-1 border-t border-slate-300 flex justify-between text-[8.5px] text-slate-500 mt-3">
+    <div class="pt-1 border-t border-slate-300 flex justify-between text-[8.5px] text-slate-500 mt-3 page-footer-bar">
       <span>PT. Sandi Prayitno Sentosa × RAIA GRID — Lampiran KMZ (ABD) &amp; Dokumentasi Lapangan</span>
-      <span>Halaman 3 dari 3</span>
+      <span class="page-footer-label" data-section-page="3">Bagian 3 • Halaman 3 dari 3</span>
     </div>
   </div>
 
@@ -1139,6 +1255,88 @@
     let fieldPhotoCounter = 0;
     let customSandiLogo = null;
     let customRaiaLogo = null;
+
+    // =========================================================================
+    // AUTO-RESIZE TEXTAREA & PRINT MIRROR SYNC + DYNAMIC PAGE ESTIMATION
+    // =========================================================================
+    function autoResizeTextarea(el) {
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = Math.max(21, el.scrollHeight) + 'px';
+
+      // Sync to adjacent .print-mirror or data-mirror-for
+      let mirror = el.nextElementSibling;
+      if (!mirror || !mirror.classList.contains('print-mirror')) {
+        if (el.id) {
+          mirror = document.querySelector(`.print-mirror[data-mirror-for="${el.id}"]`);
+        }
+      }
+      if (mirror) {
+        mirror.textContent = el.value;
+      }
+    }
+
+    function syncAllTextareasAndMirrors() {
+      document.querySelectorAll('textarea.auto-wrap-input').forEach(ta => {
+        autoResizeTextarea(ta);
+      });
+      updateDynamicPageNumbers();
+    }
+
+    function updateDynamicPageNumbers() {
+      // Estimate actual printed A4 pages based on content height of each .a4-page block
+      // Printable A4 height (~279mm) is approx 1054px at 96dpi
+      const A4_PRINT_HEIGHT_PX = 1045;
+      const pages = [
+        document.getElementById('page-1'),
+        document.getElementById('page-2'),
+        document.getElementById('page-3')
+      ];
+
+      let cumulativeStartPage = 1;
+      const pageRanges = pages.map((pageEl, idx) => {
+        if (!pageEl) return { start: idx + 1, end: idx + 1 };
+        const h = pageEl.scrollHeight || A4_PRINT_HEIGHT_PX;
+        const spanPages = Math.max(1, Math.ceil(h / A4_PRINT_HEIGHT_PX));
+        const range = {
+          start: cumulativeStartPage,
+          end: cumulativeStartPage + spanPages - 1
+        };
+        cumulativeStartPage += spanPages;
+        return range;
+      });
+
+      const totalPages = Math.max(3, cumulativeStartPage - 1);
+
+      pageRanges.forEach((range, idx) => {
+        const secNum = idx + 1;
+        const labelText = range.start === range.end
+          ? `Halaman ${range.start} dari ${totalPages}`
+          : `Halaman ${range.start}–${range.end} dari ${totalPages}`;
+
+        document.querySelectorAll(`.page-indicator[data-section-page="${secNum}"]`).forEach(el => {
+          el.textContent = labelText;
+        });
+        document.querySelectorAll(`.page-footer-label[data-section-page="${secNum}"]`).forEach(el => {
+          el.textContent = labelText;
+        });
+      });
+    }
+
+    function prepareAndPrint() {
+      syncAllTextareasAndMirrors();
+      setTimeout(() => {
+        window.print();
+      }, 80);
+    }
+
+    window.addEventListener('beforeprint', () => {
+      syncAllTextareasAndMirrors();
+    });
+
+    window.addEventListener('resize', () => {
+      syncAllTextareasAndMirrors();
+    });
 
     // =========================================================================
     // GEMINI AI VISION ENGINE (OTDR READER, OPM READER, GEOTAG CAPTIONER)
@@ -1270,25 +1468,31 @@
       });
 
       const primaryModel = getGeminiModel();
-      const fallbackModels = ['gemini-3.8-flash', 'gemini-2.5-flash'].filter(m => m !== primaryModel);
+      const candidateModels = [
+        primaryModel,
+        'gemini-3.8-flash',
+        'gemini-2.5-flash',
+        'gemini-2.5-flash-lite'
+      ].filter((val, idx, arr) => arr.indexOf(val) === idx);
 
-      try {
-        return await requestGeminiModel(primaryModel, apiKey, parts);
-      } catch (primaryErr) {
-        const errMsg = String(primaryErr.message || '');
-        if (errMsg.includes('no longer available') || errMsg.includes('not found') || errMsg.includes('404')) {
-          for (const altModel of fallbackModels) {
-            try {
-              const res = await requestGeminiModel(altModel, apiKey, parts);
-              localStorage.setItem(AI_MODEL_STORAGE, altModel);
-              return res;
-            } catch (_) {
-              // continue to next fallback
+      let lastError = null;
+      for (const modelName of candidateModels) {
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          try {
+            return await requestGeminiModel(modelName, apiKey, parts);
+          } catch (err) {
+            lastError = err;
+            const msg = String(err.message || '').toLowerCase();
+            const isTransient = msg.includes('high demand') || msg.includes('overloaded') || msg.includes('503') || msg.includes('429') || msg.includes('try again later');
+            if (isTransient && attempt === 1) {
+              await new Promise(r => setTimeout(r, 1500));
+              continue;
             }
+            break;
           }
         }
-        throw primaryErr;
       }
+      throw lastError || new Error('Semua model sedang sibuk. Silakan coba beberapa saat lagi.');
     }
 
     // 1. AI Read OTDR Trace Images -> Auto-fill OTDR Table & Cable Distance
@@ -1351,7 +1555,9 @@ Kembalikan HANYA JSON valid dengan struktur:
             res.items.forEach(item => {
               const targetChunkItem = chunk[item.imageIndex];
               if (targetChunkItem && item.caption) {
-                targetChunkItem.card.querySelector('.otdr-photo-caption').value = `${targetChunkItem.idx + 1}. ${item.caption}`;
+                const ta = targetChunkItem.card.querySelector('.otdr-photo-caption');
+                ta.value = `${targetChunkItem.idx + 1}. ${item.caption}`;
+                autoResizeTextarea(ta);
               }
               extractedRecords.push(item);
             });
@@ -1449,7 +1655,9 @@ Kembalikan HANYA JSON valid:
           res.items.forEach(item => {
             const targetItem = uploadedItems[item.imageIndex];
             if (targetItem && item.caption) {
-              targetItem.card.querySelector('.opm-photo-caption').value = `${targetItem.idx + 1}. ${item.caption}`;
+              const ta = targetItem.card.querySelector('.opm-photo-caption');
+              ta.value = `${targetItem.idx + 1}. ${item.caption}`;
+              autoResizeTextarea(ta);
             }
 
             const coreStr = String(item.core || '').replace(/^0+/, '') || String((item.imageIndex || 0) + 1);
@@ -1549,6 +1757,7 @@ Kembalikan HANYA JSON valid:
               }
               if (p.caption) {
                 capInput.value = p.caption;
+                autoResizeTextarea(capInput);
               }
               processedCount++;
             });
@@ -1560,6 +1769,7 @@ Kembalikan HANYA JSON valid:
         }
 
         triggerAutoSave();
+        syncAllTextareasAndMirrors();
         hideAiProgress();
         showToast(`✨ Selesai! ${processedCount} keterangan foto lapangan otomatis terisi.`);
       } catch (err) {
@@ -1739,7 +1949,7 @@ Kembalikan HANYA JSON valid:
       });
 
       const pendingRows = Array.from(document.querySelectorAll('#pending-tbody tr')).map(tr => {
-        const inputs = tr.querySelectorAll('input[type="text"]');
+        const inputs = tr.querySelectorAll('.pending-field');
         return {
           item: inputs[0] ? inputs[0].value : '',
           remark: inputs[1] ? inputs[1].value : '',
@@ -1766,9 +1976,10 @@ Kembalikan HANYA JSON valid:
 
       const visualChecklist = Array.from(document.querySelectorAll('#visual-checklist-table tbody tr')).map((tr, idx) => {
         const radio = tr.querySelector(`input[name="vis_${idx + 1}"]:checked`);
+        const remarkTa = tr.querySelector('textarea.auto-wrap-input');
         return {
           status: radio ? radio.value : '',
-          remark: tr.querySelector('input[type="text"]').value
+          remark: remarkTa ? remarkTa.value : ''
         };
       });
 
@@ -1889,19 +2100,7 @@ Kembalikan HANYA JSON valid:
         const pList = (data.pendingRows && data.pendingRows.length > 0)
           ? data.pendingRows
           : [{ item: 'NIHIL (Tidak ada pending item di lapangan)', remark: 'OK / Sesuai Spesifikasi ABD', target: '-' }];
-        pList.forEach((p, idx) => {
-          const tr = document.createElement('tr');
-          tr.innerHTML = `
-            <td class="text-center font-semibold pending-num">${idx + 1}</td>
-            <td><input type="text" class="form-input" value="${escapeHtmlAttr(p.item)}"></td>
-            <td><input type="text" class="form-input" value="${escapeHtmlAttr(p.remark)}"></td>
-            <td><input type="text" class="form-input text-center" value="${escapeHtmlAttr(p.target)}"></td>
-            <td class="no-print text-center">
-              <button onclick="removePendingRow(this)" class="text-rose-600 hover:text-rose-800 font-bold text-xs" title="Hapus baris">✕</button>
-            </td>
-          `;
-          pendingTbody.appendChild(tr);
-        });
+        pList.forEach(p => addPendingRow(p));
 
         document.querySelectorAll('input[name="atp_status"]').forEach(rad => {
           rad.checked = (data.conclusion && rad.value === data.conclusion);
@@ -1941,7 +2140,8 @@ Kembalikan HANYA JSON valid:
             rad.checked = (savedVis && savedVis.status && rad.value === savedVis.status);
           });
           if (savedVis && typeof savedVis.remark === 'string') {
-            tr.querySelector('input[type="text"]').value = savedVis.remark;
+            const ta = tr.querySelector('textarea.auto-wrap-input');
+            if (ta) ta.value = savedVis.remark;
           }
         });
 
@@ -1969,6 +2169,7 @@ Kembalikan HANYA JSON valid:
         updateFieldPhotoCount();
 
         document.getElementById('activeProjectLabel').textContent = data.title || 'Draft ATP Baru';
+        setTimeout(syncAllTextareasAndMirrors, 30);
       } finally {
         isRestoringState = false;
       }
@@ -1984,6 +2185,7 @@ Kembalikan HANYA JSON valid:
 
     function triggerAutoSave() {
       if (isRestoringState) return;
+      syncAllTextareasAndMirrors();
       setSaveStatus('⏳ Menyimpan...', true);
       clearTimeout(autoSaveTimer);
       autoSaveTimer = setTimeout(async () => {
@@ -2431,7 +2633,8 @@ Kembalikan HANYA JSON valid:
           }
         </div>
         <input type="file" id="${inputId}" accept="image/*" class="hidden" onchange="handleSingleImageUpload(this, '${boxId}')">
-        <input type="text" class="form-input mt-1 text-[9.5px] font-semibold text-center text-slate-800 otdr-photo-caption" value="${escapeHtmlAttr(caption)}" placeholder="Keterangan Trace OTDR (Core / Jarak / Redaman)...">
+        <textarea rows="1" class="auto-wrap-input mt-1 text-[9.5px] font-semibold text-center text-slate-800 otdr-photo-caption" oninput="autoResizeTextarea(this)" placeholder="Keterangan Trace OTDR (Core / Jarak / Redaman)...">${escapeHtmlAttr(caption)}</textarea>
+        <div class="print-mirror mt-1 text-[9.5px] font-semibold text-center text-slate-800">${escapeHtmlAttr(caption)}</div>
       `;
       grid.appendChild(card);
       updateOtdrPhotoCount();
@@ -2468,7 +2671,10 @@ Kembalikan HANYA JSON valid:
           box.appendChild(img);
           box.classList.add('has-image');
           const capInput = targetCard.querySelector('.otdr-photo-caption');
-          if (capInput) capInput.value = `${idx + 1}. Trace OTDR — ${cleanFileName}`;
+          if (capInput) {
+            capInput.value = `${idx + 1}. Trace OTDR — ${cleanFileName}`;
+            autoResizeTextarea(capInput);
+          }
         } else {
           const nextNum = grid.querySelectorAll('.otdr-photo-item').length + 1;
           if (nextNum <= 48) {
@@ -2483,16 +2689,29 @@ Kembalikan HANYA JSON valid:
       input.value = '';
     }
 
-    // Pending List Logic
-    function addPendingRow() {
+    // Pending List Logic (with auto-wrap textarea)
+    function addPendingRow(data = null) {
       const tbody = document.getElementById('pending-tbody');
       const rowCount = tbody.rows.length + 1;
+      const itemText = data ? (data.item || '') : '';
+      const remarkText = data ? (data.remark || '') : '';
+      const targetText = data ? (data.target || '') : '';
+
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td class="text-center font-semibold pending-num">${rowCount}</td>
-        <td><input type="text" class="form-input" placeholder="Item temuan / lokasi tiang..."></td>
-        <td><input type="text" class="form-input" placeholder="Keterangan / rencana tindak lanjut..."></td>
-        <td><input type="text" class="form-input text-center" placeholder="+7 Hari"></td>
+        <td>
+          <textarea rows="1" class="auto-wrap-input pending-field" oninput="autoResizeTextarea(this)" placeholder="Item temuan / lokasi tiang...">${escapeHtmlAttr(itemText)}</textarea>
+          <div class="print-mirror">${escapeHtmlAttr(itemText)}</div>
+        </td>
+        <td>
+          <textarea rows="1" class="auto-wrap-input pending-field" oninput="autoResizeTextarea(this)" placeholder="Keterangan / rencana tindak lanjut...">${escapeHtmlAttr(remarkText)}</textarea>
+          <div class="print-mirror">${escapeHtmlAttr(remarkText)}</div>
+        </td>
+        <td>
+          <textarea rows="1" class="auto-wrap-input pending-field text-center" oninput="autoResizeTextarea(this)" placeholder="-">${escapeHtmlAttr(targetText)}</textarea>
+          <div class="print-mirror text-center">${escapeHtmlAttr(targetText)}</div>
+        </td>
         <td class="no-print text-center">
           <button onclick="removePendingRow(this)" class="text-rose-600 hover:text-rose-800 font-bold text-xs" title="Hapus baris">✕</button>
         </td>
@@ -2610,7 +2829,8 @@ Kembalikan HANYA JSON valid:
           }
         </div>
         <input type="file" id="${inputId}" accept="image/*" class="hidden" onchange="handleSingleImageUpload(this, '${boxId}')">
-        <input type="text" class="form-input mt-1 text-[9.5px] font-semibold text-center text-slate-800 opm-photo-caption" value="${escapeHtmlAttr(caption)}" placeholder="Keterangan hasil OPM...">
+        <textarea rows="1" class="auto-wrap-input mt-1 text-[9.5px] font-semibold text-center text-slate-800 opm-photo-caption" oninput="autoResizeTextarea(this)" placeholder="Keterangan hasil OPM...">${escapeHtmlAttr(caption)}</textarea>
+        <div class="print-mirror mt-1 text-[9.5px] font-semibold text-center text-slate-800">${escapeHtmlAttr(caption)}</div>
       `;
       grid.appendChild(card);
     }
@@ -2654,11 +2874,14 @@ Kembalikan HANYA JSON valid:
           }
         </div>
         <input type="file" id="${inputId}" accept="image/*" class="hidden" onchange="handleSingleImageUpload(this, '${boxId}')">
-        <div class="mt-1 flex items-center gap-1">
-          <select class="form-select-clean w-36 shrink-0 font-bold text-[#0088CC] field-photo-cat">
+        <div class="mt-1 flex items-start gap-1">
+          <select class="form-select-clean w-32 shrink-0 font-bold text-[#0088CC] field-photo-cat">
             ${optionsHtml}
           </select>
-          <input type="text" class="form-input text-[9.5px] font-medium text-slate-800 field-photo-caption" value="${escapeHtmlAttr(caption)}" placeholder="Koordinat / keterangan...">
+          <div class="flex-1 min-w-0">
+            <textarea rows="1" class="auto-wrap-input text-[9.5px] font-medium text-slate-800 field-photo-caption" oninput="autoResizeTextarea(this)" placeholder="Koordinat / keterangan...">${escapeHtmlAttr(caption)}</textarea>
+            <div class="print-mirror text-[9.5px] font-medium text-slate-800">${escapeHtmlAttr(caption)}</div>
+          </div>
         </div>
       `;
       grid.appendChild(card);
@@ -2699,7 +2922,10 @@ Kembalikan HANYA JSON valid:
           box.classList.add('has-image');
 
           const capInput = targetCard.querySelector('.field-photo-caption');
-          if (capInput) capInput.value = cleanFileName;
+          if (capInput) {
+            capInput.value = cleanFileName;
+            autoResizeTextarea(capInput);
+          }
         } else {
           addPhotoCard({
             category: 'Foto Tiang & Aksesoris',
@@ -2788,7 +3014,8 @@ Kembalikan HANYA JSON valid:
           const itemLabel = tr.cells[1].textContent.trim();
           const selectedRadio = tr.querySelector('input[type="radio"]:checked');
           const status = selectedRadio ? selectedRadio.value : '(Manual)';
-          const remark = tr.querySelector('input[type="text"]').value.trim();
+          const remarkTa = tr.querySelector('textarea.auto-wrap-input');
+          const remark = remarkTa ? remarkTa.value.trim() : '';
           ws1Data.push([idx + 1, itemLabel, status, remark]);
         });
 
@@ -2798,7 +3025,7 @@ Kembalikan HANYA JSON valid:
 
         const pendingRows = document.querySelectorAll('#pending-tbody tr');
         pendingRows.forEach((tr, idx) => {
-          const inputs = tr.querySelectorAll('input[type="text"]');
+          const inputs = tr.querySelectorAll('.pending-field');
           ws1Data.push([
             idx + 1,
             inputs[0] ? inputs[0].value.trim() : '',
@@ -2984,9 +3211,11 @@ Kembalikan HANYA JSON valid:
         initialOtdrRows.forEach(r => addOtdrRow(r));
         addOtdrPhotoCard('1. Trace OTDR — Core 01');
         addOtdrPhotoCard('2. Trace OTDR — Core 02');
+        addPendingRow({ item: 'NIHIL (Tidak ada pending item di lapangan)', remark: 'OK / Sesuai Spesifikasi ABD', target: '-' });
         initialOpmRows.forEach(m => addOpmRow(m));
         initialOpmPhotos.forEach(op => addOpmPhotoCard(op));
         initialFieldPhotos.forEach(f => addPhotoCard(f));
+        syncAllTextareasAndMirrors();
       }
     });
   </script>
